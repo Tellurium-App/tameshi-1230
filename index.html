@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><title>合言葉が要るページ</title><link rel="icon" href="data:,">
+<style>html,body{margin:0;height:100%;background:#07090f;color:#dfe8f5;font:16px/1.8 "Yu Gothic UI","Meiryo",sans-serif}main{min-height:100%;display:grid;place-content:center;gap:14px;padding:24px;box-sizing:border-box;text-align:center}p{margin:0;white-space:pre-line}form{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}input{font:inherit;padding:8px 12px;width:min(320px,80vw);box-sizing:border-box;color:#dfe8f5;background:#131a28;border:1px solid #3b4b68;border-radius:6px}button{font:inherit;padding:8px 20px;color:#07090f;background:#9fd3ff;border:0;border-radius:6px;cursor:pointer}[hidden]{display:none}</style></head>
+<body><main><p id="m">読み込んでいます</p><form id="f" hidden><input id="k" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="合言葉"><button>開く</button></form><div id="p" hidden><button id="go">それでも開く</button></div></main>
+<script>
+// 合言葉から鍵を作り、中身のファイルを手元でほどいて、このページごと中身に入れ替える。合言葉は URL の # の後ろに書ける（# から後ろはサーバーへ送られない）
+(() => {
+  const SALT = 'vERoW528aSJvMT80KTrE7w==', CHECK = '7654550a24e31042f275e8be3a91f44662dd4858d4c881c467efff1f661956d4', SIZE = 12648629, $ = q => document.getElementById(q), say = s => { $('m').textContent = s; };
+  const un = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), hex = b => [...b].map(v => v.toString(16).padStart(2, '0')).join('');
+  const ask = s => { say(s); $('p').hidden = true; $('f').hidden = false; $('k').focus(); };
+  async function open(word) {
+    $('f').hidden = $('p').hidden = true; say('合言葉を確かめています');
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(word.normalize('NFKC').trim()), 'PBKDF2', false, ['deriveBits']);
+    const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: un(SALT), iterations: 600000 }, base, 512));
+    if (hex(bits.slice(32)) !== CHECK) { const old = word === kept(); if (old) keep(''); return ask(old ? '合言葉を入れてください' : '合言葉が違います'); }      // 覚えていた古い合言葉が合わないときは、忘れて聞き直す
+    const key = await crypto.subtle.importKey('raw', bits.slice(0, 32), 'AES-GCM', false, ['decrypt']);
+    if (keep(word)) history.replaceState(null, '', location.pathname);      // 画面写真のアドレス欄に合言葉が写らないように、消しておく。読み直しは、覚えた物で開く
+    const r = await fetch('data-0b696d1b0149.bin'); if (!r.ok) throw new Error('中身 ' + r.status);      // 版は名前に入れる。GitHub Pages の配信網は ? から後ろを見ないので、? では古い入口と新しい中身が混ざる
+    const rd = r.body.getReader(), L = []; let n = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; L.push(value); n += value.length; say('読み込んでいます　' + Math.min(100, Math.round(n / SIZE * 100)) + '%'); }
+    const buf = new Uint8Array(await new Blob(L).arrayBuffer()); if (n !== SIZE) throw new Error('大きさが合いません ' + n + ' / ' + SIZE);
+    const z = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.subarray(0, 12) }, key, buf.subarray(12));
+    const html = await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    document.open(); document.write(html); document.close();
+  }
+  const keep = w => { try { sessionStorage.setItem('aikotoba', w); return true; } catch { return false; } }, kept = () => { try { return sessionStorage.getItem('aikotoba') || ''; } catch { return ''; } };      // 覚えられない設定のブラウザでは、アドレス欄に残したまま使う
+  const go = w => open(w).catch(e => ask('開けませんでした。読み直してみてください\n（' + e.message + '）'));
+  $('f').addEventListener('submit', e => { e.preventDefault(); const w = $('k').value.split('#').pop(); if (w.trim()) go(w); });      // URL ごと貼っても通す
+  addEventListener('hashchange', () => location.reload());      // 聞かれている画面のまま、アドレス欄に合言葉つきの URL を貼ったとき。# だけが変わると、ブラウザは読み直さない
+  let h = location.hash.slice(1); try { h = decodeURIComponent(h); } catch { /* 途中で切れた % は、そのまま使う */ } h ||= kept();
+  const start = () => h ? go(h) : ask('合言葉を入れてください');
+  if (matchMedia('(any-pointer: fine)').matches) start(); else { say('パソコンで開いてください\nキーボードとマウス、またはゲームパッドで遊びます'); $('p').hidden = false; $('go').addEventListener('click', start); }      // スマホでは操作できない。12MB を読みに行く前に伝える
+})();
+</script></body></html>
